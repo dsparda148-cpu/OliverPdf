@@ -17,7 +17,7 @@ A local-first Android PDF optimiser built with Kotlin, Jetpack Compose, WorkMana
 - **Balanced:** recommended default.
 - **Strong:** lower JPEG quality and smaller image dimensions.
 
-The image dimension limits are pixel-edge targets, not DPI guarantees. The optimiser intentionally skips image types it cannot safely rewrite.
+The image dimension limits are pixel-edge targets, not DPI guarantees. The optimiser intentionally skips image types it cannot safely rewrite. Bitmap allocations are bounded, and individual image allocation failures do not abort the entire document. MuPDF's native writer also performs general stream compression and can use CCITT Fax for suitable bi-level images.
 
 ## Build
 

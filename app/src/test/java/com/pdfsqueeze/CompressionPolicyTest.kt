@@ -39,6 +39,23 @@ class CompressionPolicyTest {
         assertFalse(CompressionPolicy.isInputWithinLimit(CompressionPolicy.MAX_INPUT_BYTES + 1))
     }
 
+    @Test fun decodedImageAllocationIsBoundedAndRejectsInvalidDimensions() {
+        assertTrue(CompressionPolicy.isDecodedImageWithinLimit(4000, 3000, 1))
+        assertFalse(CompressionPolicy.isDecodedImageWithinLimit(8000, 6000, 1))
+        assertTrue(CompressionPolicy.isDecodedImageWithinLimit(8000, 6000, 2))
+        assertFalse(CompressionPolicy.isDecodedImageWithinLimit(0, 100, 1))
+        assertFalse(CompressionPolicy.isDecodedImageWithinLimit(100, 100, 0))
+    }
+
+    @Test fun imageRewriteRequiresAtLeastTenPercentSavings() {
+        assertTrue(CompressionPolicy.isWorthwhileImageRewrite(1000, 900))
+        assertTrue(CompressionPolicy.isWorthwhileImageRewrite(1000, 700))
+        assertFalse(CompressionPolicy.isWorthwhileImageRewrite(1000, 901))
+        assertFalse(CompressionPolicy.isWorthwhileImageRewrite(1000, 1000))
+        assertFalse(CompressionPolicy.isWorthwhileImageRewrite(1000, 0))
+        assertFalse(CompressionPolicy.isWorthwhileImageRewrite(0, 1))
+    }
+
     @Test fun engineProgressMapsIntoReservedOverallRange() {
         assertEquals(10, CompressionPolicy.overallCompressionProgress(-10))
         assertEquals(10, CompressionPolicy.overallCompressionProgress(0))

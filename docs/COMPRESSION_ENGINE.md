@@ -39,7 +39,7 @@ References:
 
 ## Fidelity and memory safeguards
 
-The custom JPEG rewrite skips images with masks, soft masks, decode arrays, decode parameters, unsupported colour spaces, or non-DCT filters. It resolves an indirect stream length and rejects non-positive or oversized streams before asking JNI to allocate the raw byte array. It also caps decoded pixel count before allocating a bitmap. An unsupported or malformed image does not prevent the rest of the document from being structurally optimised.
+The custom JPEG rewrite skips images with masks, soft masks, decode arrays, decode parameters, unsupported colour spaces, or non-DCT filters. Bitmap allocation is capped at 12 million sampled pixels, and an image is only replaced when the encoded result is at least 10% smaller. Bitmap allocation/encoding out-of-memory failures are isolated to that image and leave its original stream intact. It resolves an indirect stream length and rejects non-positive or oversized streams before asking JNI to allocate the raw byte array. It also caps decoded pixel count before allocating a bitmap. An unsupported or malformed image does not prevent the rest of the document from being structurally optimised.
 
 The worker now checks cancellation while staging the input and exporting the final file. Export is copied in bounded chunks, reports progress through the final 5% of the job, flushes the destination, and verifies the exact byte count written. If export fails or is cancelled, it makes a best-effort attempt to truncate the partial destination. The SAF provider controls whether truncation is supported.
 
@@ -53,7 +53,7 @@ The blueprint's OCRmyPDF/JBIG2, pngquant, Ghostscript and pikepdf/QPDF stages ar
 
 1. Build a representative regression corpus: photo scans, monochrome scans, image-heavy brochures, vector/text PDFs, transparency, forms, annotations, embedded files, signed PDFs and unusual colour spaces.
 2. Compare output rendering page-by-page and extract text before/after to detect visual or semantic regressions.
-3. Explore Android-native lossless PNG/Flate image rewriting with explicit transparency and colour-profile preservation.
+3. Keep relying on MuPDF's native stream/CCITT Fax optimisation for lossless and bi-level content until an Android-native PNG/Flate rewrite can preserve transparency, colour profiles, masks and decode parameters with regression evidence.
 4. Evaluate a locally packaged OCR engine only after APK size, ABI, licensing, memory and offline runtime feasibility are proven.
 5. Add encrypted-PDF password handling only with an ephemeral, non-persisted secret handoff.
 

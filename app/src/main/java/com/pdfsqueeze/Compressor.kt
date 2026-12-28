@@ -28,7 +28,6 @@ object Compressor {
     private const val SAVE_OPTIONS =
         "garbage=deduplicate,compress,compress-images,compress-fonts,objstms,compress-effort=100,clean"
     private const val MAX_COMPRESSED_IMAGE_BYTES = 64 * 1024 * 1024
-    private const val MAX_DECODED_PIXELS = 16_000_000L
 
     fun compress(
         input: File,
@@ -175,31 +174,38 @@ object Compressor {
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > level.maxSide) {
             sample *= 2
         }
-        val sampledPixels =
-            bounds.outWidth.toLong() * bounds.outHeight / (sample.toLong() * sample)
-        if (sampledPixels > MAX_DECODED_PIXELS) return RewriteResult.SKIPPED
+        if (!CompressionPolicy.isDecodedImageWithinLimit(bounds.outWidth, bounds.outHeight, sample)) {
+            return RewriteResult.SKIPPED
+        }
 
-        val bitmap = BitmapFactory.decodeByteArray(
-            jpeg,
-            0,
-            jpeg.size,
-            BitmapFactory.Options().apply { inSampleSize = sample }
-        ) ?: return RewriteResult.FAILED
+        // Native bitmap allocation can still fail under memory pressure even after
+        // dimension checks. Treat that image as unsupported instead of failing the job.
+        val bitmap = try {
+            BitmapFactory.decodeByteArray(
+                jpeg,
+                0,
+                jpeg.size,
+                BitmapFactory.Options().apply { inSampleSize = sample }
+            )
+        } catch (_: OutOfMemoryError) {
+            null
+        } ?: return RewriteResult.SKIPPED
 
         val encoded = ByteArrayOutputStream()
         val width = bitmap.width
         val height = bitmap.height
         val encodedSuccessfully = try {
             bitmap.compress(Bitmap.CompressFormat.JPEG, level.quality, encoded)
+        } catch (_: OutOfMemoryError) {
+            false
         } finally {
             bitmap.recycle()
         }
-        if (!encodedSuccessfully) return RewriteResult.FAILED
-
-        val replacement = encoded.toByteArray()
-        if (replacement.isEmpty() || replacement.size >= jpeg.size * 0.90) {
+        if (!encodedSuccessfully) return RewriteResult.SKIPPED
+        if (!CompressionPolicy.isWorthwhileImageRewrite(jpeg.size, encoded.size())) {
             return RewriteResult.SKIPPED
         }
+        val replacement = encoded.toByteArray()
 
         val buffer = Buffer()
         buffer.writeBytes(replacement)
