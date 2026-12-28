@@ -154,8 +154,13 @@ object Compressor {
                 image.get("ImageMask").isBoolean && image.get("ImageMask").asBoolean())
         ) return RewriteResult.SKIPPED
 
-        val declaredLength = image.get("Length")
-        if (declaredLength.isInteger && declaredLength.asInteger() > MAX_COMPRESSED_IMAGE_BYTES) {
+        // /Length may itself be an indirect reference. Resolve it before reading
+        // the stream so an oversized image cannot force a huge JNI byte-array allocation.
+        val declaredLength = runCatching { image.get("Length").resolve() }.getOrNull()
+            ?: return RewriteResult.SKIPPED
+        if (!declaredLength.isInteger) return RewriteResult.SKIPPED
+        val rawLength = declaredLength.asInteger()
+        if (rawLength <= 0 || rawLength > MAX_COMPRESSED_IMAGE_BYTES) {
             return RewriteResult.SKIPPED
         }
 
