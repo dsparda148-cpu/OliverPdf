@@ -45,7 +45,7 @@ class CompressWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
             }
             check(input.length() > 0L) { "The selected PDF is empty" }
 
-            Compressor.compress(input, output, level, { isStopped }) { pct ->
+            val report = Compressor.compress(input, output, level, { isStopped }) { pct ->
                 setProgressAsync(workDataOf("pct" to pct))
                 setForegroundAsync(info(pct))
             }
@@ -63,7 +63,12 @@ class CompressWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
                     "before" to before,
                     "after" to after,
                     "saved" to (if (before > 0) ((before - after) * 100.0 / before).toFloat() else 0f),
-                    "used_compressed" to useCompressed
+                    "used_compressed" to useCompressed,
+                    "pages" to report.pageCount,
+                    "objects" to report.objectsVisited,
+                    "images_rewritten" to report.jpegImagesRewritten,
+                    "image_failures" to report.imageRewriteFailures,
+                    "fonts_subset" to report.fontsSubset
                 )
             )
         } catch (e: Exception) {
