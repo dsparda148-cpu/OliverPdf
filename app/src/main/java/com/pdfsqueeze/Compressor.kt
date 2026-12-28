@@ -3,6 +3,7 @@ package com.pdfsqueeze
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.artifex.mupdf.fitz.Buffer
+import com.artifex.mupdf.fitz.Document
 import com.artifex.mupdf.fitz.PDFDocument
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -16,7 +17,11 @@ object Compressor {
 
     fun compress(input: File, output: File, level: Level,
                  cancelled: () -> Boolean, progress: (Int) -> Unit) {
-        val doc = PDFDocument(input.path)
+        val opened = Document.openDocument(input.path)
+        val doc = opened as? PDFDocument ?: run {
+            opened.destroy()
+            error("The selected file is not a supported PDF")
+        }
         try {
             require(!doc.needsPassword()) { "Password-protected PDF: remove the password first" }
             val count = doc.countObjects()
@@ -45,8 +50,7 @@ object Compressor {
         if (!cs.isName || cs.asName() !in listOf("DeviceRGB", "DeviceGray")) return
         if (!ref.get("Decode").isNull || !ref.get("Mask").isNull) return
 
-        val original = ref.readRawStream()
-        val jpeg = original.asBytes()
+        val jpeg = ref.readRawStream()
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, bounds)
         if (bounds.outWidth <= 0) return
