@@ -39,7 +39,9 @@ References:
 
 ## Fidelity and memory safeguards
 
-The custom JPEG rewrite skips images with masks, soft masks, decode arrays, decode parameters, unsupported colour spaces, or non-DCT filters. It also caps per-image compressed bytes and decoded pixel count before allocating a bitmap. An unsupported or malformed image does not prevent the rest of the document from being structurally optimised.
+The custom JPEG rewrite skips images with masks, soft masks, decode arrays, decode parameters, unsupported colour spaces, or non-DCT filters. It resolves an indirect stream length and rejects non-positive or oversized streams before asking JNI to allocate the raw byte array. It also caps decoded pixel count before allocating a bitmap. An unsupported or malformed image does not prevent the rest of the document from being structurally optimised.
+
+The worker now checks cancellation while staging the input and exporting the final file. Export is copied in bounded chunks, reports progress through the final 5% of the job, flushes the destination, and verifies the exact byte count written. If export fails or is cancelled, it makes a best-effort attempt to truncate the partial destination. The SAF provider controls whether truncation is supported.
 
 The current image dimension limits are pixel-edge heuristics, not true DPI calculations. Correct DPI-aware resampling requires analysing each image's effective placement and transformation across all page content streams. The current pipeline does not claim that equivalence with PyMuPDF's `rewrite_images(dpi_threshold=..., dpi_target=...)`.
 

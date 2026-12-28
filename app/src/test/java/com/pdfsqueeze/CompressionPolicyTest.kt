@@ -38,4 +38,20 @@ class CompressionPolicyTest {
         assertTrue(CompressionPolicy.isInputWithinLimit(CompressionPolicy.MAX_INPUT_BYTES))
         assertFalse(CompressionPolicy.isInputWithinLimit(CompressionPolicy.MAX_INPUT_BYTES + 1))
     }
+
+    @Test fun engineProgressMapsIntoReservedOverallRange() {
+        assertEquals(10, CompressionPolicy.overallCompressionProgress(-10))
+        assertEquals(10, CompressionPolicy.overallCompressionProgress(0))
+        assertEquals(52, CompressionPolicy.overallCompressionProgress(50))
+        assertEquals(95, CompressionPolicy.overallCompressionProgress(100))
+        assertEquals(95, CompressionPolicy.overallCompressionProgress(120))
+    }
+
+    @Test fun exportProgressIsMonotonicAndClamped() {
+        assertEquals(95, CompressionPolicy.exportProgress(0, 100))
+        assertEquals(97, CompressionPolicy.exportProgress(50, 100))
+        assertEquals(100, CompressionPolicy.exportProgress(100, 100))
+        assertEquals(100, CompressionPolicy.exportProgress(200, 100))
+        assertEquals(100, CompressionPolicy.exportProgress(0, 0))
+    }
 }

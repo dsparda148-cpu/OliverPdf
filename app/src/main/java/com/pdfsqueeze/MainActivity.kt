@@ -115,7 +115,9 @@ class MainActivity : ComponentActivity() {
                     val saved = job.outputData.getFloat("saved", 0f)
                     val compressed = job.outputData.getBoolean("used_compressed", false)
                     val pages = job.outputData.getInt("pages", 0)
+                    val objects = job.outputData.getInt("objects", 0)
                     val images = job.outputData.getInt("images_rewritten", 0)
+                    val imageFailures = job.outputData.getInt("image_failures", 0)
                     val fonts = job.outputData.getBoolean("fonts_subset", false)
                     Text("Saved successfully", style = MaterialTheme.typography.titleMedium)
                     Text("${formatBytes(before)} → ${formatBytes(after)}")
@@ -124,7 +126,11 @@ class MainActivity : ComponentActivity() {
                         else "Already optimised · original preserved"
                     )
                     Text(
-                        "Checked $pages pages · recompressed $images JPEG images · " +
+                        "Verified $pages pages · inspected $objects PDF objects · " +
+                            "recompressed $images JPEG images"
+                    )
+                    Text(
+                        "$imageFailures image streams could not be rewritten · " +
                             if (fonts) "font subsetting completed" else "font subsetting unavailable"
                     )
                 }

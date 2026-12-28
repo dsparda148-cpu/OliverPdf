@@ -9,6 +9,7 @@ A local-first Android PDF optimiser built with Kotlin, Jetpack Compose, WorkMana
 3. **Structural optimisation:** MuPDF removes unused and duplicate objects, compresses streams and embedded fonts/images, cleans content streams, and packs objects into object streams.
 4. **Output verification:** reopens the generated PDF and checks that it is readable and retains its original page count.
 5. **Size-regression guard:** if the generated output is not smaller, the original file is exported instead.
+6. **Reliable export:** copies in bounded chunks, checks cancellation, reports export progress, flushes and verifies the exact byte count written.
 
 ## Compression profiles
 

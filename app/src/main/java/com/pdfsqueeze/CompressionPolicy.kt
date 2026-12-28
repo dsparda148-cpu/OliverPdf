@@ -21,4 +21,14 @@ object CompressionPolicy {
 
     fun isInputWithinLimit(bytes: Long): Boolean =
         bytes in 1L..MAX_INPUT_BYTES
+
+    /** Reserve the first 10% for input staging and the final 5% for export. */
+    fun overallCompressionProgress(enginePercent: Int): Int =
+        10 + enginePercent.coerceIn(0, 100) * 85 / 100
+
+    fun exportProgress(bytesCopied: Long, totalBytes: Long): Int {
+        if (totalBytes <= 0L) return 100
+        val fraction = (bytesCopied.coerceAtLeast(0L) * 5L / totalBytes).toInt()
+        return 95 + fraction.coerceIn(0, 5)
+    }
 }
