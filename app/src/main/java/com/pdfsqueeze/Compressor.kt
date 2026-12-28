@@ -111,6 +111,26 @@ object Compressor {
             check(verification.countPages() == originalPages) {
                 "PDF page count changed during compression; the output was rejected"
             }
+
+            // Reopen every page, not just the document catalog. This catches broken
+            // page trees/content references that a page-count-only check can miss.
+            for (pageIndex in 0 until originalPages) {
+                check(!cancelled()) { "Compression cancelled during output verification" }
+                val page = verification.loadPage(pageIndex)
+                try {
+                    val bounds = page.getBounds()
+                    check(
+                        CompressionPolicy.isValidPageBounds(
+                            bounds.x0, bounds.y0, bounds.x1, bounds.y1
+                        )
+                    ) {
+                        "Compressed PDF contains an invalid page at index $pageIndex"
+                    }
+                } finally {
+                    page.destroy()
+                }
+                progress(94 + ((pageIndex + 1) * 5 / originalPages))
+            }
         } finally {
             verification.destroy()
         }

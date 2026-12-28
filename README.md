@@ -7,7 +7,7 @@ A local-first Android PDF optimiser built with Kotlin, Jetpack Compose, WorkMana
 1. **Image optimisation:** selectively downsamples and re-encodes supported embedded RGB/gray JPEG images. Images with masks, custom decode parameters or unsupported colour spaces are skipped to protect fidelity.
 2. **Font optimisation:** invokes MuPDF's native font-subsetting operation on a best-effort basis.
 3. **Structural optimisation:** MuPDF removes unused and duplicate objects, compresses streams and embedded fonts/images, cleans content streams, and packs objects into object streams.
-4. **Output verification:** reopens the generated PDF and checks that it is readable and retains its original page count.
+4. **Output verification:** reopens the generated PDF, checks its page count, then loads every page and validates its page geometry before accepting the result.
 5. **Size-regression guard:** if the generated output is not smaller, the original file is exported instead.
 6. **Reliable export:** copies in bounded chunks, checks cancellation, reports export progress, flushes and verifies the exact byte count written.
 

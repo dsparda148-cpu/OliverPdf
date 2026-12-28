@@ -17,7 +17,7 @@ References:
 2. **Image optimisation:** selectively decode, downsample and re-encode supported DeviceRGB/DeviceGray JPEG image streams according to Light, Balanced or Strong profile settings. Unsupported colour spaces, filters, masks, soft masks and custom decode transforms are left untouched.
 3. **Font optimisation:** invoke MuPDF's native `PDFDocument.subsetFonts()` on a best-effort basis.
 4. **Native structural optimisation:** MuPDF's writer runs garbage collection/deduplication, stream compression, image/font stream compression, maximum compression effort, content-stream cleanup and object-stream packing. Its generic `compress` mode can encode bi-level images using CCITT Fax, providing a native lossless scan optimisation stage. This is not JBIG2.
-5. **Output validation:** reopen the output, verify it is a PDF and confirm its page count matches the input.
+5. **Output validation:** reopen the output, verify it is a PDF, confirm its page count matches the input, then load every page and validate finite, positive-area page bounds. Page handles are explicitly destroyed and cancellation is checked during this pass.
 6. **Size-regression guard:** if the output is not smaller, export the original bytes instead.
 7. **Reporting and cleanup:** return page/image/font optimisation diagnostics and delete per-job cache files in a `finally` block.
 

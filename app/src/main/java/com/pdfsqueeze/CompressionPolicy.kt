@@ -30,6 +30,10 @@ object CompressionPolicy {
         return (width.toLong() * height.toLong()) / divisor <= MAX_DECODED_IMAGE_PIXELS
     }
 
+    fun isValidPageBounds(x0: Float, y0: Float, x1: Float, y1: Float): Boolean =
+        x0.isFinite() && y0.isFinite() && x1.isFinite() && y1.isFinite() &&
+            x0 < x1 && y0 < y1
+
     /** Require at least a 10% byte reduction before replacing an embedded image. */
     fun isWorthwhileImageRewrite(originalBytes: Int, replacementBytes: Int): Boolean =
         originalBytes > 0 && replacementBytes > 0 &&

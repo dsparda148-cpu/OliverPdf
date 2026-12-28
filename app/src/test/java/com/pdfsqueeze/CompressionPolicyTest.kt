@@ -47,6 +47,14 @@ class CompressionPolicyTest {
         assertFalse(CompressionPolicy.isDecodedImageWithinLimit(100, 100, 0))
     }
 
+    @Test fun pageBoundsMustBeFiniteAndHavePositiveArea() {
+        assertTrue(CompressionPolicy.isValidPageBounds(0f, 0f, 612f, 792f))
+        assertFalse(CompressionPolicy.isValidPageBounds(0f, 0f, 0f, 792f))
+        assertFalse(CompressionPolicy.isValidPageBounds(0f, 10f, 612f, 10f))
+        assertFalse(CompressionPolicy.isValidPageBounds(Float.NaN, 0f, 1f, 1f))
+        assertFalse(CompressionPolicy.isValidPageBounds(0f, 0f, Float.POSITIVE_INFINITY, 1f))
+    }
+
     @Test fun imageRewriteRequiresAtLeastTenPercentSavings() {
         assertTrue(CompressionPolicy.isWorthwhileImageRewrite(1000, 900))
         assertTrue(CompressionPolicy.isWorthwhileImageRewrite(1000, 700))
