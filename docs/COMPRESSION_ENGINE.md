@@ -4,46 +4,56 @@ This document adapts the supplied **PDF Compression Master Blueprint** to a nati
 
 ## Design decision
 
-Keep the production Android engine on MuPDF's Java/JNI API. Do not add Chaquopy + PyMuPDF just because the desktop Python pipeline is feature-rich: PyMuPDF's upstream installation documentation currently lists Windows, macOS and Linux wheels, not Android wheels. Chaquopy also requires Android-compatible wheels for native extensions. A Python bridge can be reconsidered after a reproducible arm64 Android wheel/build and on-device runtime test are available.
+Keep the production Android engine on MuPDF's Java/JNI API. The blueprint proposes Chaquopy + PyMuPDF, but PyMuPDF's published wheel matrix does not include Android. Chaquopy can package Android-compatible wheels, but that does not make an upstream Linux ARM wheel Android-compatible. We will only add a Python bridge after a reproducible arm64 Android build and on-device runtime test exist.
 
 References:
 - [PyMuPDF installation and wheel platforms](https://pymupdf.readthedocs.io/en/latest/installation.html)
 - [Chaquopy package availability FAQ](https://chaquo.com/chaquopy/doc/current/faq.html)
 - [MuPDF Java/JNI guide](https://mupdf.readthedocs.io/en/latest/guide/using-with-java.html)
 
-## Implemented on Android
+## Integrated Android pipeline
+
+1. **Preflight:** open the PDF, reject password-protected files, record the page count and refuse to rewrite documents with digital signatures (a full rewrite would invalidate them).
+2. **Image optimisation:** selectively decode, downsample and re-encode supported DeviceRGB/DeviceGray JPEG image streams according to Light, Balanced or Strong profile settings. Unsupported colour spaces, filters, masks, soft masks and custom decode transforms are left untouched.
+3. **Font optimisation:** invoke MuPDF's native `PDFDocument.subsetFonts()` on a best-effort basis.
+4. **Native structural optimisation:** MuPDF's writer runs garbage collection/deduplication, stream compression, image/font stream compression, maximum compression effort, content-stream cleanup and object-stream packing. Its generic `compress` mode can encode bi-level images using CCITT Fax, providing a native lossless scan optimisation stage. This is not JBIG2.
+5. **Output validation:** reopen the output, verify it is a PDF and confirm its page count matches the input.
+6. **Size-regression guard:** if the output is not smaller, export the original bytes instead.
+7. **Reporting and cleanup:** return page/image/font optimisation diagnostics and delete per-job cache files in a `finally` block.
+
+## Blueprint mapping
 
 | Blueprint capability | Android implementation |
 |---|---|
-| Image downsampling and lossy rewrite | Selective JPEG decode, downsample and re-encode for supported DeviceRGB/DeviceGray image streams |
+| PyMuPDF `rewrite_images()` | Native selective JPEG downsampling/re-encoding plus MuPDF's native image compression writer; not a full API-equivalent rewrite |
 | Font subsetting | MuPDF `PDFDocument.subsetFonts()`, best effort |
-| Garbage collection and deduplication | MuPDF save option `garbage=deduplicate` |
-| Stream and image compression | MuPDF save options `compress`, `compress-images`, `compress-fonts` |
-| Object stream packing | MuPDF `objstms` save option |
-| Content stream cleanup | MuPDF `clean` save option |
-| Aggressive optimisation effort | MuPDF `compress-effort=100` |
-| Size regression guard | Keep/export the original when output is not smaller |
-| Native memory safety | Destroy the MuPDF document before reopening/verifying the output |
-| Cache hygiene | Per-job temporary files with cleanup in a `finally` block |
+| OCRmyPDF JBIG2 stage | Not bundled; MuPDF's generic compression can use CCITT Fax for bi-level images |
+| pngquant palette optimisation | Not yet implemented |
+| Ghostscript presets | Not bundled; no external CLI binary dependency |
+| pikepdf/QPDF structural stage | MuPDF native garbage collection, deduplication, stream compression and object streams |
+| Linearization | Not used; current MuPDF documentation marks linearization unsupported |
+| Encrypted PDFs | Detected and rejected; password UI is deferred to avoid persisting secrets in WorkManager input data |
+| Signed PDFs | Rejected before rewrite to avoid invalidating signatures |
+| Cache hygiene and native memory | Per-job temp files, cleanup in `finally`, MuPDF document destroyed before output verification |
 | Output validation | Reopen output and verify PDF type and unchanged page count |
 
-## Fidelity safeguards
+## Fidelity and memory safeguards
 
-The custom JPEG rewrite intentionally skips images with masks, soft masks, decode arrays, decode parameters, unsupported colour spaces, or non-DCT filters. Re-encoding these without understanding their colour and transparency semantics can damage a PDF. If a single image cannot be safely processed, the rest of the document continues through MuPDF's structural optimiser.
+The custom JPEG rewrite skips images with masks, soft masks, decode arrays, decode parameters, unsupported colour spaces, or non-DCT filters. It also caps per-image compressed bytes and decoded pixel count before allocating a bitmap. An unsupported or malformed image does not prevent the rest of the document from being structurally optimised.
 
-The image edge limits are pixel-based heuristics, not true DPI calculations. Correct DPI-aware resampling requires analysing each image's effective placement and transformation across all page content streams; that is a future engine milestone.
+The current image dimension limits are pixel-edge heuristics, not true DPI calculations. Correct DPI-aware resampling requires analysing each image's effective placement and transformation across all page content streams. The current pipeline does not claim that equivalence with PyMuPDF's `rewrite_images(dpi_threshold=..., dpi_target=...)`.
 
 ## Deferred desktop/server stages
 
-The blueprint's OCRmyPDF stage (JBIG2 for monochrome scans and pngquant for flat graphics), Ghostscript presets, and pikepdf/QPDF post-processing are not part of the current Android APK. They depend on additional native executables/libraries and need an independently packaged, licensed, and tested Android implementation. No remote service or cloud fallback is introduced.
+The blueprint's OCRmyPDF/JBIG2, pngquant, Ghostscript and pikepdf/QPDF stages are not part of this Android APK. They require separately packaged Android-compatible native libraries and dedicated licensing, ABI, memory, and device testing. No remote service or cloud fallback is introduced.
 
 ## Next engineering milestones
 
-1. Add secure encrypted-PDF password handling without persisting passwords in WorkManager input data or logs.
-2. Build a representative regression corpus: photo scans, monochrome scans, image-heavy brochures, vector/text PDFs, transparency, forms, annotations, embedded files, signed PDFs and unusual colour spaces.
-3. Compare output rendering page-by-page and extract text before/after to detect visual or semantic regressions.
-4. Explore Android-native monochrome scan optimisation and lossless PNG/Flate image rewriting with explicit transparency and colour-profile preservation.
-5. Evaluate a locally packaged OCR engine only after APK size, ABI, licensing, memory and offline runtime feasibility are proven.
+1. Build a representative regression corpus: photo scans, monochrome scans, image-heavy brochures, vector/text PDFs, transparency, forms, annotations, embedded files, signed PDFs and unusual colour spaces.
+2. Compare output rendering page-by-page and extract text before/after to detect visual or semantic regressions.
+3. Explore Android-native lossless PNG/Flate image rewriting with explicit transparency and colour-profile preservation.
+4. Evaluate a locally packaged OCR engine only after APK size, ABI, licensing, memory and offline runtime feasibility are proven.
+5. Add encrypted-PDF password handling only with an ephemeral, non-persisted secret handoff.
 
 ## Licensing note
 
