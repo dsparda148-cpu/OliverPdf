@@ -17,9 +17,7 @@ class CompressWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
             ?: return Result.failure(workDataOf("error" to "Missing source PDF"))
         val dst = inputData.getString("dst")?.let(Uri::parse)
             ?: return Result.failure(workDataOf("error" to "Missing destination"))
-        val level = runCatching {
-            Level.valueOf(inputData.getString("level") ?: Level.BALANCED.name)
-        }.getOrDefault(Level.BALANCED)
+        val level = CompressionPolicy.resolveLevel(inputData.getString("level"))
 
         val token = UUID.randomUUID().toString()
         val input = File(applicationContext.cacheDir, "pdfsqueeze_in_$token.pdf")
@@ -38,19 +36,24 @@ class CompressWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
                         val read = stream.read(buffer)
                         if (read < 0) break
                         total += read
-                        check(total <= MAX_INPUT_BYTES) { "PDF exceeds the 2 GB safety limit" }
+                        check(total <= CompressionPolicy.MAX_INPUT_BYTES) {
+                            "PDF exceeds the 2 GB safety limit"
+                        }
                         target.write(buffer, 0, read)
                     }
                 }
             }
-            check(input.length() > 0L) { "The selected PDF is empty" }
+            check(CompressionPolicy.isInputWithinLimit(input.length())) {
+                "The selected PDF is empty or exceeds the 2 GB safety limit"
+            }
 
             val report = Compressor.compress(input, output, level, { isStopped }) { pct ->
                 setProgressAsync(workDataOf("pct" to pct))
                 setForegroundAsync(info(pct))
             }
 
-            val useCompressed = output.length() in 1L until input.length()
+            val useCompressed =
+                CompressionPolicy.shouldUseCompressedOutput(input.length(), output.length())
             val best = if (useCompressed) output else input
             val before = input.length()
             val after = best.length()
@@ -62,7 +65,7 @@ class CompressWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
                 workDataOf(
                     "before" to before,
                     "after" to after,
-                    "saved" to (if (before > 0) ((before - after) * 100.0 / before).toFloat() else 0f),
+                    "saved" to CompressionPolicy.percentageSaved(before, after),
                     "used_compressed" to useCompressed,
                     "pages" to report.pageCount,
                     "objects" to report.objectsVisited,
@@ -96,9 +99,5 @@ class CompressWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
         } else {
             ForegroundInfo(1, notification)
         }
-    }
-
-    companion object {
-        private const val MAX_INPUT_BYTES = 2L * 1024L * 1024L * 1024L
     }
 }
