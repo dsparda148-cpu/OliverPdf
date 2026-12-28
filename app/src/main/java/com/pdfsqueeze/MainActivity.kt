@@ -114,11 +114,18 @@ class MainActivity : ComponentActivity() {
                     val after = job.outputData.getLong("after", 0L)
                     val saved = job.outputData.getFloat("saved", 0f)
                     val compressed = job.outputData.getBoolean("used_compressed", false)
+                    val pages = job.outputData.getInt("pages", 0)
+                    val images = job.outputData.getInt("images_rewritten", 0)
+                    val fonts = job.outputData.getBoolean("fonts_subset", false)
                     Text("Saved successfully", style = MaterialTheme.typography.titleMedium)
                     Text("${formatBytes(before)} → ${formatBytes(after)}")
                     Text(
                         if (compressed) "Reduced by ${"%.1f".format(saved)}%"
                         else "Already optimised · original preserved"
+                    )
+                    Text(
+                        "Checked $pages pages · recompressed $images JPEG images · " +
+                            if (fonts) "font subsetting completed" else "font subsetting unavailable"
                     )
                 }
                 WorkInfo.State.FAILED -> {
@@ -130,7 +137,8 @@ class MainActivity : ComponentActivity() {
 
             Spacer(Modifier.weight(1f))
             Text(
-                "Works offline. Original PDF is preserved if optimisation would increase its size.",
+                "Offline processing. Signed PDFs are protected from signature-breaking rewrites. " +
+                    "The original is preserved if optimisation would increase its size.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
