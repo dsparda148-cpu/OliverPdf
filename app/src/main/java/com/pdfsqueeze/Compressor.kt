@@ -28,12 +28,10 @@ object Compressor {
             opened.destroy()
             error("The selected file is not a supported PDF")
         }
-
+        var originalPages = 0
         try {
-            require(!doc.needsPassword()) {
-                "This PDF is password-protected. Remove its password first."
-            }
-            val originalPages = doc.countPages()
+            require(!doc.needsPassword()) { "This PDF is password-protected. Remove its password first." }
+            originalPages = doc.countPages()
             require(originalPages > 0) { "The PDF contains no pages" }
 
             val objectCount = doc.countObjects().coerceAtLeast(1)
